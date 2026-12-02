@@ -66,6 +66,33 @@ modbus.inspect(ctx, info("10.0.0.5", "10.0.0.10", b"\x00\x01"))        # muy cor
 modbus.inspect(ctx, info("10.0.0.5", "10.0.0.10", b"\x00\x00\x00\x05" + b"\x00" * 6))  # protocol_id!=0
 check("payload inválido no genera hallazgos", len(ctx.findings) == 0)
 
+# --- Modbus: varios ADU en un mismo segmento TCP ---
+# Una lectura seguida de una escritura en el mismo paquete: la escritura no puede quedar oculta.
+ctx = Context()
+modbus.inspect(ctx, info("10.0.0.5", "10.0.0.10",
+                         mbap(1, b"\x03\x00\x00\x00\x01") + mbap(1, b"\x06\x00\x10\x00\xff")))
+check("lectura + escritura en un segmento => ALTA", has(ctx, "alta", "escritura"))
+
+# Solo lecturas en un segmento: no genera hallazgo de escritura.
+ctx = Context()
+modbus.inspect(ctx, info("10.0.0.5", "10.0.0.10",
+                         mbap(1, b"\x03\x00\x00\x00\x01") + mbap(1, b"\x04\x00\x00\x00\x02")))
+check("dos lecturas en un segmento no generan escritura", not has(ctx, "alta", "escritura"))
+
+# Cabecera con longitud inválida: no se puede separar, pero la escritura igual se analiza.
+ctx = Context()
+modbus.inspect(ctx, info("10.0.0.5", "10.0.0.10", b"\x00\x01\x00\x00\x00\x00\x01\x06\x00\x10\x00\xff"))
+check("longitud inválida no oculta la escritura", has(ctx, "alta", "escritura"))
+
+# Escritura truncada al final del segmento: el código de función ya está en la cabecera.
+ctx = Context()
+modbus.inspect(ctx, info("10.0.0.5", "10.0.0.10", b"\x00\x03\x00\x00\x00\x06\x01\x06"))
+check("escritura truncada al final sigue detectándose", has(ctx, "alta", "escritura"))
+
+# split_adus separa dos ADU completos en el orden original.
+partes = modbus.split_adus(mbap(1, b"\x03\x00\x00\x00\x01") + mbap(2, b"\x06\x00\x10\x00\xff"))
+check("split_adus separa dos ADU", len(partes) == 2 and partes[1][6] == 2)
+
 # --- is_public ---
 check("45.134.26.5 es pública", is_public("45.134.26.5"))
 check("192.168.1.1 no es pública", not is_public("192.168.1.1"))
