@@ -39,6 +39,8 @@ def build(ctx):
         "hosts": hosts,
         "conversaciones": [list(p) for p in pairs],
         "comportamientos": [list(b) for b in behaviors],
+        "modbus_pares": sorted([list(p) for p in ctx.scratch.get("modbus_pares", ())]),
+        "modbus_registros": sorted([list(r) for r in ctx.scratch.get("modbus_regs", ())]),
     }
 
 
@@ -88,6 +90,36 @@ def apply(ctx, profile):
             src=ip)
         f.baseline = "anomalo"
         ctx.add_finding(f)
+
+    # R9 y R10 se miran por dispositivo (como en der-ot-security): una función o un
+    # registro que nunca se usó con ese equipo, sin importar qué maestro lo hace.
+    if "modbus_pares" in profile:
+        funciones_conocidas = {(d, f) for _s, d, f in profile["modbus_pares"]}
+        primero = {}
+        for src, dst, fc in sorted(ctx.scratch.get("modbus_pares", ())):
+            primero.setdefault((dst, fc), src)
+        for (dst, fc), src in sorted(primero.items()):
+            if (dst, fc) not in funciones_conocidas:
+                f = Finding(
+                    "media", "Modbus", "Función Modbus nunca vista en la línea base",
+                    f"{dst} recibió la función {fc} desde {src}, que nunca se usó con ese "
+                    f"dispositivo en el baseline.",
+                    src=src, dst=dst)
+                f.baseline = "anomalo"
+                ctx.add_finding(f)
+    if "modbus_registros" in profile:
+        conocidos_reg = {(d, r) for _s, d, r in profile["modbus_registros"]}
+        primero_reg = {}
+        for src, dst, reg in sorted(ctx.scratch.get("modbus_regs", ())):
+            primero_reg.setdefault((dst, reg), src)
+        for (dst, reg), src in sorted(primero_reg.items()):
+            if (dst, reg) not in conocidos_reg:
+                f = Finding(
+                    "alta", "Modbus", "Escritura a un registro sin antecedentes en la línea base",
+                    f"{src} escribió el registro {reg} de {dst}, que nunca se escribió en el baseline.",
+                    src=src, dst=dst)
+                f.baseline = "anomalo"
+                ctx.add_finding(f)
 
     ctx.baseline = {
         "generado": profile.get("generado"),

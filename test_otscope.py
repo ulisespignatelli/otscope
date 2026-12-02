@@ -119,6 +119,33 @@ check("escritura truncada al final sigue detectándose", has(ctx, "alta", "escri
 partes = modbus.split_adus(mbap(1, b"\x03\x00\x00\x00\x01") + mbap(2, b"\x06\x00\x10\x00\xff"))
 check("split_adus separa dos ADU", len(partes) == 2 and partes[1][6] == 2)
 
+# --- baseline: función y registro sin antecedentes (R9 y R10) ---
+from otscope import baseline as bl
+def _modbus_run(pdus, master="10.0.0.5"):
+    c = Context()
+    c.seen_host(master, "Modbus")
+    c.seen_host("10.0.0.10", "Modbus")
+    for pdu in pdus:
+        modbus.inspect(c, info(master, "10.0.0.10", mbap(1, pdu)))
+    return c
+
+perfil = bl.build(_modbus_run([b"\x03\x00\x00\x00\x01", b"\x06\x00\x05\x00\x64"]))
+nuevo = _modbus_run([b"\x10\x00\x09\x00\x01\x02\x00\x07"])  # FC16 a registro 9, nunca visto
+bl.apply(nuevo, perfil)
+check("R9: función nueva entre maestro y dispositivo", has(nuevo, "media", "nunca vista"))
+check("R10: registro nunca escrito en el baseline", has(nuevo, "alta", "sin antecedentes"))
+
+igual = _modbus_run([b"\x06\x00\x05\x00\x65"])  # misma función y mismo registro del baseline
+bl.apply(igual, perfil)
+check("comportamiento del baseline no genera R9 ni R10",
+      not has(igual, "media", "nunca vista") and not has(igual, "alta", "sin antecedentes"))
+
+# R9 y R10 son por dispositivo: un maestro nuevo que usa funciones y registros ya conocidos del equipo no genera R9 ni R10
+desconocido = _modbus_run([b"\x06\x00\x05\x00\x65"], master="10.0.0.99")
+bl.apply(desconocido, perfil)
+check("maestro nuevo con funciones y registros conocidos del equipo no genera R9 ni R10",
+      not has(desconocido, "media", "nunca vista") and not has(desconocido, "alta", "sin antecedentes"))
+
 # --- is_public ---
 check("45.134.26.5 es pública", is_public("45.134.26.5"))
 check("192.168.1.1 no es pública", not is_public("192.168.1.1"))
