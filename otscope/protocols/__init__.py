@@ -5,7 +5,11 @@ Para sumar un protocolo nuevo con disección profunda:
      (opcional) finalize(ctx).
   2. Importalo acá y registrá sus puertos en build_registry().
 """
-from . import modbus, dnp3, s7comm, ethernetip, iec104, generic
+from . import modbus, dnp3, s7comm, ethernetip, iec104, generic, goose
+from ..core import L2_EtherTypes
+
+# Protocolos sobre Ethernet sin IP (capa 2).
+L2_EtherTypes[goose.ETHERTYPE] = goose
 
 # Módulos con disección profunda. Para sumar uno nuevo, agregalo a esta lista.
 DEEP = [modbus, dnp3, s7comm, ethernetip, iec104]

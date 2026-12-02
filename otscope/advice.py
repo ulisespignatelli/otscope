@@ -24,6 +24,19 @@ ADVICE = {
         "refs": ["IEC 62443-3-3 SR 2.1 / SR 1.1", "IEEE 1815-2012 (DNP3 Secure Authentication)",
                  "NIST SP 800-82r3"],
     },
+    "goose_sim": {
+        "fix": "Un IED con simulación activa no debe estar en la red de operación. Retirá el "
+               "equipo o desactivá la simulación, revisá quién lo configuró y verificá que las "
+               "protecciones que reciben estos mensajes no hayan actuado.",
+        "refs": ["IEC 62351-6 (seguridad de los perfiles IEC 61850, incluido GOOSE)",
+                 "IEC 62443-3-3 SR 2.1 (control de autorización)"],
+    },
+    "goose_new": {
+        "fix": "Verificá en el inventario de la subestación si el publicador está autorizado. "
+               "Si no lo está, aislalo y revisá qué protecciones y controles escuchan este GOOSE.",
+        "refs": ["IEC 62351-6 (autenticación de mensajes GOOSE)",
+                 "IEC 62443-3-3 SR 1.1 (autenticación de identificación)"],
+    },
     "flood": {
         "fix": "Limitá la tasa de consultas desde cada origen (firewall industrial, pasarela o "
                "control de flujos) y revisá si hay un ciclo de polling mal configurado. Verificá "
@@ -102,6 +115,8 @@ TITLE_CAT = {
     "Barrido de unit IDs (reconocimiento)": "recon",
     "Barrido de registros (reconocimiento)": "recon",
     "Tasa de solicitudes anómala": "flood",
+    "GOOSE en modo simulación": "goose_sim",
+    "Publicador GOOSE nuevo (no está en el baseline)": "goose_new",
     "Función Modbus nunca vista en la línea base": "write",
     "Escritura a un registro sin antecedentes en la línea base": "write",
     # DNP3

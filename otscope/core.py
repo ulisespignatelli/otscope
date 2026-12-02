@@ -83,7 +83,7 @@ def analyze(path, registry):
     Devuelve un Context con el inventario y los hallazgos.
     """
     # Import diferido para que importar el core no exija scapy (ej. en tests unitarios).
-    from scapy.all import PcapReader, IP, IPv6, TCP, UDP, Raw
+    from scapy.all import PcapReader, IP, IPv6, TCP, UDP, Raw, Ether, Dot1Q
 
     ctx = Context()
     with PcapReader(path) as pcap:
@@ -91,6 +91,7 @@ def analyze(path, registry):
             ctx.packets += 1
             ip_layer = pkt.getlayer(IP) or pkt.getlayer(IPv6)
             if ip_layer is None:
+                _l2(ctx, pkt, Ether, Dot1Q, Raw)  # GOOSE y otros protocolos sobre Ethernet
                 continue
             src = ip_layer.src
             dst = ip_layer.dst
@@ -156,3 +157,29 @@ def _global_rules(ctx):
                 f"Conversación {proto} con {pub} (puerto {port}). "
                 f"Los sistemas OT no deberían ser accesibles desde internet.",
                 src=src, dst=dst))
+
+
+# EtherType -> dissector de capa 2 (los que no usan IP).
+L2_EtherTypes = {}
+
+
+def _l2(ctx, pkt, Ether, Dot1Q, Raw):
+    """Pasa al dissector de capa 2 los paquetes Ethernet sin IP, desenvolviendo VLAN."""
+    if not pkt.haslayer(Ether):
+        return
+    eth = pkt[Ether]
+    etype = eth.type
+    payload = bytes(eth.payload)
+    if etype == 0x8100 and pkt.haslayer(Dot1Q):
+        etype = pkt[Dot1Q].type
+        payload = bytes(pkt[Dot1Q].payload)
+    handler = L2_EtherTypes.get(etype)
+    if handler is None:
+        return
+    ctx.seen_conversation(eth.src, eth.dst, etype, handler.NAME)
+    info = {"src": eth.src, "dst": eth.dst, "sport": 0, "dport": 0, "svc_port": etype,
+            "transport": "l2", "payload": payload, "to_service": True, "ts": float(pkt.time)}
+    try:
+        handler.inspect(ctx, info)
+    except Exception:
+        pass  # un dissector no debe tumbar el análisis completo

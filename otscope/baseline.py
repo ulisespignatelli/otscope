@@ -41,6 +41,7 @@ def build(ctx):
         "comportamientos": [list(b) for b in behaviors],
         "modbus_pares": sorted([list(p) for p in ctx.scratch.get("modbus_pares", ())]),
         "modbus_registros": sorted([list(r) for r in ctx.scratch.get("modbus_regs", ())]),
+        "goose_publicadores": sorted([list(g) for g in ctx.scratch.get("goose_pub", ())]),
     }
 
 
@@ -118,6 +119,19 @@ def apply(ctx, profile):
                     "alta", "Modbus", "Escritura a un registro sin antecedentes en la línea base",
                     f"{src} escribió el registro {reg} de {dst}, que nunca se escribió en el baseline.",
                     src=src, dst=dst)
+                f.baseline = "anomalo"
+                ctx.add_finding(f)
+
+    # GOOSE: publicador (MAC, APPID, referencia del control block) que no estaba en el baseline
+    if "goose_publicadores" in profile:
+        conocidos_goose = {tuple(g) for g in profile["goose_publicadores"]}
+        for mac, appid, gocb in sorted(ctx.scratch.get("goose_pub", ())):
+            if (mac, appid, gocb) not in conocidos_goose:
+                f = Finding(
+                    "alta", "GOOSE", "Publicador GOOSE nuevo (no está en el baseline)",
+                    f"{mac} publica el GOOSE '{gocb}' (APPID {appid}), que no aparecía en el baseline. "
+                    f"Un IED nuevo o un mensaje falsificado puede alterar las protecciones.",
+                    src=mac)
                 f.baseline = "anomalo"
                 ctx.add_finding(f)
 

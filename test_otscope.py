@@ -146,6 +146,49 @@ bl.apply(desconocido, perfil)
 check("maestro nuevo con funciones y registros conocidos del equipo no genera R9 ni R10",
       not has(desconocido, "media", "nunca vista") and not has(desconocido, "alta", "sin antecedentes"))
 
+# --- GOOSE (IEC 61850-8-1) ---
+from otscope.protocols import goose as gs
+
+
+def _tlv(tag, val):
+    return bytes([tag, len(val)]) + val
+
+
+def goose_payload(gocb="IED1/LLN0$GO$gcb01", st=1, sq=0, sim=False, appid=0x0001):
+    body = _tlv(0x80, gocb.encode()) + _tlv(0x84, b"\x00" * 8) + _tlv(0x85, bytes([st])) + _tlv(0x86, bytes([sq]))
+    if sim:
+        body += _tlv(0x87, b"\xff")
+    return appid.to_bytes(2, "big") + (8 + len(body) + 2).to_bytes(2, "big") + b"\x00" * 4 + _tlv(0x61, body)
+
+
+def l2info(src, payload):
+    return {"src": src, "dst": "01:0c:cd:01:00:00", "sport": 0, "dport": 0, "svc_port": 0x88B8,
+            "transport": "l2", "payload": payload, "to_service": True, "ts": 1.0}
+
+
+ctx = Context()
+gs.inspect(ctx, l2info("0a:bb:fe:10:c9:02", goose_payload(sim=True)))
+check("GOOSE decodifica y marca simulación => ALTA", has(ctx, "alta", "simulación"))
+
+ctx = Context()
+gs.inspect(ctx, l2info("0a:bb:fe:10:c9:02", goose_payload(sim=False)))
+check("GOOSE sin simulación no genera hallazgo", len(ctx.findings) == 0)
+
+check("payload que no es GOOSE se ignora", gs.decode(b"\x00\x01\x00\x09\x00\x00\x00\x00\x30\x00") is None)
+
+ctx = Context()
+gs.inspect(ctx, l2info("0a:bb:fe:10:c9:02", goose_payload()))
+perfil_goose = bl.build(ctx)
+nuevo = Context()
+gs.inspect(nuevo, l2info("0a:bb:fe:10:c9:99", goose_payload()))
+bl.apply(nuevo, perfil_goose)
+check("publicador GOOSE nuevo => ALTA en el baseline", has(nuevo, "alta", "Publicador GOOSE nuevo"))
+
+conocido = Context()
+gs.inspect(conocido, l2info("0a:bb:fe:10:c9:02", goose_payload()))
+bl.apply(conocido, perfil_goose)
+check("publicador conocido no genera alerta de publicador", not has(conocido, "alta", "Publicador GOOSE nuevo"))
+
 # --- is_public ---
 check("45.134.26.5 es pública", is_public("45.134.26.5"))
 check("192.168.1.1 no es pública", not is_public("192.168.1.1"))
