@@ -1,0 +1,18 @@
+[
+ "otscope/__init__.py",
+ "otscope/advice.py",
+ "otscope/baseline.py",
+ "otscope/core.py",
+ "otscope/protocols/__init__.py",
+ "otscope/protocols/dnp3.py",
+ "otscope/protocols/ethernetip.py",
+ "otscope/protocols/generic.py",
+ "otscope/protocols/goose.py",
+ "otscope/protocols/iec104.py",
+ "otscope/protocols/mms.py",
+ "otscope/protocols/modbus.py",
+ "otscope/protocols/port102.py",
+ "otscope/protocols/s7comm.py",
+ "otscope/report.py",
+ "run_web.py"
+]

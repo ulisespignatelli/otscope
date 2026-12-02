@@ -83,13 +83,17 @@ def analyze(path, registry):
     Devuelve un Context con el inventario y los hallazgos.
     """
     # Import diferido para que importar el core no exija scapy (ej. en tests unitarios).
-    from scapy.all import PcapReader, IP, IPv6, TCP, UDP, Raw, Ether, Dot1Q
+    from scapy.all import PcapReader, IP, TCP, UDP, Raw, Ether, Dot1Q
+    try:
+        from scapy.all import IPv6
+    except ImportError:  # p.ej. Pyodide en el navegador (sin AF_INET6): no se analiza IPv6
+        IPv6 = None
 
     ctx = Context()
     with PcapReader(path) as pcap:
         for pkt in pcap:
             ctx.packets += 1
-            ip_layer = pkt.getlayer(IP) or pkt.getlayer(IPv6)
+            ip_layer = pkt.getlayer(IP) or (pkt.getlayer(IPv6) if IPv6 else None)
             if ip_layer is None:
                 _l2(ctx, pkt, Ether, Dot1Q, Raw)  # GOOSE y otros protocolos sobre Ethernet
                 continue
@@ -107,6 +111,9 @@ def analyze(path, registry):
             if diss is None:
                 continue
 
+            # un módulo compartido por varios protocolos (ej. puerto 102) elige según el payload
+            if hasattr(diss, "pick"):
+                diss = diss.pick(payload) or diss
             proto = diss.NAME
             ctx.seen_host(src, proto)
             ctx.seen_host(dst, proto)

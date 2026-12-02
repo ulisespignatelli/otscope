@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OTScope — análisis pasivo de capturas OT/ICS</title>
+<style>
+  :root { --bg:#0f1419; --panel:#1a2129; --txt:#e6edf3; --mut:#8b98a5; --acc:#58a6ff;
+          --critica:#ff4d4f; --alta:#ff9f1c; --media:#f5d742; --baja:#7ee787; --info:#8b98a5; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, sans-serif; background:var(--bg); color:var(--txt); }
+  header, main { max-width: 980px; margin: 0 auto; padding: 24px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  .sub { color: var(--mut); margin: 0 0 20px; }
+  .card { background: var(--panel); border-radius: 10px; padding: 20px; margin-bottom: 18px; }
+  .privacy { font-size: .9rem; color: var(--mut); }
+  button, input[type=file] { font: inherit; }
+  button { background: var(--acc); color:#06121f; border:0; border-radius:6px; padding:9px 16px; cursor:pointer; font-weight:600; }
+  button:disabled { opacity:.5; cursor:default; }
+  .status { margin-top: 12px; color: var(--mut); min-height: 1.2em; }
+  .counts { display:flex; gap:10px; flex-wrap:wrap; margin: 12px 0; }
+  .pill { padding: 6px 12px; border-radius: 999px; font-size: .9rem; font-weight: 600; color:#0b0f14; }
+  table { width:100%; border-collapse: collapse; font-size: .92rem; }
+  th, td { text-align:left; padding: 8px 6px; border-bottom: 1px solid #2a343f; vertical-align: top; }
+  th { color: var(--mut); font-weight: 600; }
+  .sev { font-weight: 700; text-transform: uppercase; font-size: .78rem; }
+  .sev.critica { color: var(--critica); } .sev.alta { color: var(--alta); }
+  .sev.media { color: var(--media); } .sev.baja { color: var(--baja); } .sev.info { color: var(--info); }
+  .det { color: var(--mut); font-size: .85rem; margin-top: 3px; }
+  .warn { color: var(--alta); font-size: .9rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>OTScope</h1>
+  <p class="sub">Análisis pasivo de capturas de red industrial (Modbus, DNP3, S7, IEC 104, GOOSE, MMS…)</p>
+</header>
+<main>
+  <section class="card">
+    <p class="privacy">La captura se analiza <strong>en tu navegador</strong>. No se sube a ningún servidor.</p>
+    <input type="file" id="file" accept=".pcap,.pcapng">
+    <button id="run" disabled>Analizar</button>
+    <button id="demo" disabled>Probar con captura de ejemplo</button>
+    <div class="status" id="status">Cargando motor de análisis (puede tardar)…</div>
+  </section>
+
+  <section class="card" id="result" hidden>
+    <h2 style="margin-top:0">Resultado</h2>
+    <div class="counts" id="counts"></div>
+    <div id="findings"></div>
+  </section>
+</main>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
