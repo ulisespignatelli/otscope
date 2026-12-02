@@ -102,6 +102,8 @@ TITLE_CAT = {
     "Barrido de unit IDs (reconocimiento)": "recon",
     "Barrido de registros (reconocimiento)": "recon",
     "Tasa de solicitudes anómala": "flood",
+    "Función Modbus nunca vista en la línea base": "write",
+    "Escritura a un registro sin antecedentes en la línea base": "write",
     # DNP3
     "Control de salida física (OPERATE)": "physical_control",
     "SELECT (previo a un OPERATE)": "physical_control",

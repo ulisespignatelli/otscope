@@ -27,6 +27,19 @@ RECON_FC = {43: "Read Device Identification (MEI)", 7: "Read Exception Status",
 ENUM_THRESHOLD = 6  # unit IDs distintos desde un mismo origen => posible barrido
 RATE_LIMIT = 50     # solicitudes por segundo desde un mismo origen (referencia, como en der-ot-security)
 ILLEGAL_LIMIT = 3   # respuestas "dirección ilegal" (excepción 2) hacia un mismo maestro
+MAX_REGS = 10000    # tope de registros distintos guardados para el baseline
+
+
+def _written_regs(fc, data):
+    """Registros alcanzados por una escritura (FC 6 y 16). Lista vacía si no se puede leer."""
+    if fc == 6 and len(data) >= 4:
+        return [int.from_bytes(data[0:2], "big")]
+    if fc == 16 and len(data) >= 5:
+        addr = int.from_bytes(data[0:2], "big")
+        qty = int.from_bytes(data[2:4], "big")
+        if 1 <= qty <= 123 and data[4] == 2 * qty:
+            return list(range(addr, addr + qty))
+    return []
 
 
 def _state(ctx):
@@ -100,6 +113,12 @@ def _inspect_adu(ctx, info, adu):
         return
 
     src, dst = info["src"], info["dst"]
+    ctx.scratch.setdefault("modbus_pares", set()).add((src, dst, base_fc))
+    if base_fc in (6, 16):
+        regs = ctx.scratch.setdefault("modbus_regs", set())
+        for reg in _written_regs(base_fc, adu[8:]):
+            if len(regs) < MAX_REGS:
+                regs.add((src, dst, reg))
     st = _state(ctx)
     entry = st.setdefault(src, {"units": set(), "fcs": set()})
     entry["units"].add(unit_id)
