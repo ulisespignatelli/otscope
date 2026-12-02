@@ -1,7 +1,7 @@
 # OTScope 🔌🛰️
 
 ![tests](https://github.com/ulisespignatelli/otscope/actions/workflows/tests.yml/badge.svg)
-![python](https://img.shields.io/badge/python-3.9%2B-blue.svg)
+![python](https://img.shields.io/badge/python-3.11%2B-blue.svg)
 ![license](https://img.shields.io/badge/license-MIT-green.svg)
 ![status](https://img.shields.io/badge/an%C3%A1lisis-pasivo-success.svg)
 
