@@ -24,6 +24,13 @@ ADVICE = {
         "refs": ["IEC 62443-3-3 SR 2.1 / SR 1.1", "IEEE 1815-2012 (DNP3 Secure Authentication)",
                  "NIST SP 800-82r3"],
     },
+    "flood": {
+        "fix": "Limitá la tasa de consultas desde cada origen (firewall industrial, pasarela o "
+               "control de flujos) y revisá si hay un ciclo de polling mal configurado. Verificá "
+               "que el dispositivo siga respondiendo a su operación normal.",
+        "refs": ["IEC 62443-3-3 SR 7.1 (Denial of service protection)",
+                 "NIST SP 800-82r3 — protección contra denegación de servicio"],
+    },
     "device_control": {
         "fix": "Comando de control de alto impacto (puede detener o reiniciar el proceso). "
                "Debe salir solo de estaciones autorizadas y en ventanas de mantenimiento. "
@@ -93,6 +100,8 @@ TITLE_CAT = {
     "Comando de diagnóstico/control": "device_control",
     "Reconocimiento del dispositivo": "recon",
     "Barrido de unit IDs (reconocimiento)": "recon",
+    "Barrido de registros (reconocimiento)": "recon",
+    "Tasa de solicitudes anómala": "flood",
     # DNP3
     "Control de salida física (OPERATE)": "physical_control",
     "SELECT (previo a un OPERATE)": "physical_control",

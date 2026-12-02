@@ -6,6 +6,8 @@ reconocimiento (enumeración de unit IDs, lectura de identidad del equipo).
 
 Referencia: Modbus Application Protocol Specification v1.1b3.
 """
+from collections import deque
+
 from ..core import Finding
 
 NAME = "Modbus"
@@ -23,6 +25,8 @@ RECON_FC = {43: "Read Device Identification (MEI)", 7: "Read Exception Status",
             11: "Get Comm Event Counter", 12: "Get Comm Event Log"}
 
 ENUM_THRESHOLD = 6  # unit IDs distintos desde un mismo origen => posible barrido
+RATE_LIMIT = 50     # solicitudes por segundo desde un mismo origen (referencia, como en der-ot-security)
+ILLEGAL_LIMIT = 3   # respuestas "dirección ilegal" (excepción 2) hacia un mismo maestro
 
 
 def _state(ctx):
@@ -54,11 +58,35 @@ def split_adus(payload):
 
 
 def inspect(ctx, info):
-    # Solo nos interesan los COMANDOS hacia el dispositivo (cliente -> PLC).
     if not info["to_service"]:
+        _response(ctx, info)  # respuestas del dispositivo: excepciones de dirección ilegal
         return
+    # Solo nos interesan los COMANDOS hacia el dispositivo (cliente -> PLC).
     for adu in split_adus(info["payload"]):
+        if info.get("ts") is not None:
+            _rate(ctx, info["src"], info["ts"])
         _inspect_adu(ctx, info, adu)
+
+
+def _rate(ctx, src, ts):
+    """Cuenta las solicitudes de un origen en la última ventana de 1 segundo."""
+    windows = ctx.scratch.setdefault("modbus_rate", {})
+    window = windows.setdefault(src, deque())
+    window.append(ts)
+    while window and ts - window[0] > 1.0:
+        window.popleft()
+    peak = ctx.scratch.setdefault("modbus_peak", {})
+    peak[src] = max(peak.get(src, 0), len(window))
+
+
+def _response(ctx, info):
+    # Para la respuesta, src es el maestro (igual que en la solicitud).
+    for adu in split_adus(info["payload"]):
+        if len(adu) < 9:
+            continue
+        if adu[7] & 0x80 and adu[8] == 2:
+            illegal = ctx.scratch.setdefault("modbus_illegal", {})
+            illegal[info["src"]] = illegal.get(info["src"], 0) + 1
 
 
 def _inspect_adu(ctx, info, adu):
@@ -109,4 +137,18 @@ def finalize(ctx):
                 "media", NAME, "Barrido de unit IDs (reconocimiento)",
                 f"{src} se dirigió a {len(entry['units'])} unit IDs distintos. "
                 f"Patrón típico de un escaneo/enumeración de dispositivos Modbus.",
+                src=src))
+    for src, n in ctx.scratch.get("modbus_peak", {}).items():
+        if n > RATE_LIMIT:
+            ctx.add_finding(Finding(
+                "alta", NAME, "Tasa de solicitudes anómala",
+                f"{src} envió {n} solicitudes Modbus en un segundo (referencia: {RATE_LIMIT}). "
+                f"Puede ser una inundación que degrada al PLC o un polling mal configurado.",
+                src=src))
+    for src, n in ctx.scratch.get("modbus_illegal", {}).items():
+        if n >= ILLEGAL_LIMIT:
+            ctx.add_finding(Finding(
+                "media", NAME, "Barrido de registros (reconocimiento)",
+                f"{src} recibió {n} respuestas 'dirección ilegal': recorre el mapa de registros "
+                f"del dispositivo buscando direcciones que existen.",
                 src=src))

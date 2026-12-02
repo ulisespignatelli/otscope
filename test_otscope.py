@@ -14,9 +14,9 @@ def mbap(unit, pdu):
     return struct.pack(">HHHB", 0, 0, 1 + len(pdu), unit) + pdu
 
 
-def info(src, dst, payload, to_service=True, svc_port=502):
+def info(src, dst, payload, to_service=True, svc_port=502, ts=None):
     return {"src": src, "dst": dst, "sport": 5000, "dport": 502, "svc_port": svc_port,
-            "transport": "tcp", "payload": payload, "to_service": to_service}
+            "transport": "tcp", "payload": payload, "to_service": to_service, "ts": ts}
 
 
 def has(ctx, sev=None, title_contains=None):
@@ -65,6 +65,32 @@ ctx = Context()
 modbus.inspect(ctx, info("10.0.0.5", "10.0.0.10", b"\x00\x01"))        # muy corto
 modbus.inspect(ctx, info("10.0.0.5", "10.0.0.10", b"\x00\x00\x00\x05" + b"\x00" * 6))  # protocol_id!=0
 check("payload inválido no genera hallazgos", len(ctx.findings) == 0)
+
+# --- Modbus: tasa anómala (R7) ---
+ctx = Context()
+for i in range(60):
+    modbus.inspect(ctx, info("10.0.0.7", "10.0.0.10", mbap(1, b"\x03\x00\x00\x00\x01"), ts=100.0 + i * 0.01))
+modbus.finalize(ctx)
+check("60 solicitudes en 1 s => tasa anómala", has(ctx, "alta", "Tasa"))
+
+ctx = Context()
+for i in range(60):
+    modbus.inspect(ctx, info("10.0.0.7", "10.0.0.10", mbap(1, b"\x03\x00\x00\x00\x01"), ts=100.0 + i * 1.5))
+modbus.finalize(ctx)
+check("60 solicitudes espaciadas no marcan tasa", not has(ctx, "alta", "Tasa"))
+
+# --- Modbus: barrido de registros por excepción 2 (R6) ---
+ctx = Context()
+for _ in range(3):
+    modbus.inspect(ctx, info("10.0.0.7", "10.0.0.10", mbap(1, b"\x83\x02"), to_service=False))
+modbus.finalize(ctx)
+check("3 respuestas de dirección ilegal => barrido de registros", has(ctx, "media", "registros"))
+
+ctx = Context()
+for _ in range(2):
+    modbus.inspect(ctx, info("10.0.0.7", "10.0.0.10", mbap(1, b"\x83\x02"), to_service=False))
+modbus.finalize(ctx)
+check("2 respuestas de dirección ilegal no alcanzan", not has(ctx, "media", "registros"))
 
 # --- Modbus: varios ADU en un mismo segmento TCP ---
 # Una lectura seguida de una escritura en el mismo paquete: la escritura no puede quedar oculta.

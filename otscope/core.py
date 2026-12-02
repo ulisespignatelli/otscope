@@ -118,7 +118,7 @@ def analyze(path, registry):
 
             info = {"src": c_src, "dst": c_dst, "sport": sport, "dport": dport,
                     "svc_port": svc_port, "transport": transport, "payload": payload,
-                    "to_service": dport in registry}
+                    "to_service": dport in registry, "ts": float(pkt.time)}
             try:
                 diss.inspect(ctx, info)
             except Exception:
