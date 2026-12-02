@@ -29,21 +29,46 @@ def _state(ctx):
     return ctx.scratch.setdefault("modbus", {})  # src -> {"units": set, "fcs": set}
 
 
+def split_adus(payload):
+    """Separa los ADU de un segmento TCP, que pueden venir varios seguidos.
+
+    Un segmento con una lectura seguida de una escritura tiene dos ADU, y si solo
+    se mira el primero la escritura queda sin analizar. Con una cabecera inválida
+    no se intenta separar: se devuelve el resto como un único ADU, igual que antes,
+    para que una trama dañada no oculte un comando. Un ADU final incompleto también
+    se conserva, porque el código de función ya viene en la cabecera.
+    """
+    adus, buf = [], payload
+    while len(buf) >= 8:
+        protocol_id = (buf[2] << 8) | buf[3]
+        if protocol_id != 0:
+            break  # no es Modbus/TCP
+        length = (buf[4] << 8) | buf[5]
+        if not 2 <= length <= 254:
+            adus.append(buf)  # no se puede separar: se analiza tal cual
+            break
+        total = 6 + length
+        adus.append(buf[:total])
+        buf = buf[total:]
+    return adus
+
+
 def inspect(ctx, info):
-    p = info["payload"]
-    if len(p) < 8:
+    # Solo nos interesan los COMANDOS hacia el dispositivo (cliente -> PLC).
+    if not info["to_service"]:
         return
+    for adu in split_adus(info["payload"]):
+        _inspect_adu(ctx, info, adu)
+
+
+def _inspect_adu(ctx, info, adu):
     # MBAP: transaction(2) protocol(2) length(2) unit(1) | PDU: function(1) ...
-    protocol_id = (p[2] << 8) | p[3]
-    if protocol_id != 0:
-        return  # no es Modbus/TCP
-    unit_id = p[6]
-    fc = p[7]
+    unit_id = adu[6]
+    fc = adu[7]
     is_exception = bool(fc & 0x80)
     base_fc = fc & 0x7F
 
-    # Solo nos interesan los COMANDOS hacia el dispositivo (cliente -> PLC).
-    if not info["to_service"] or is_exception:
+    if is_exception:
         return
 
     src, dst = info["src"], info["dst"]
